@@ -79,10 +79,10 @@ const industries = [
   "Other",
 ]
 
-function IndustrySelect({ id, value, onChange }: { id: string; value?: string; onChange?: (value: string) => void }) {
+function IndustrySelect({ id, value, onChange, hasError }: { id: string; value?: string; onChange?: (value: string) => void; hasError?: boolean }) {
   return (
     <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="bg-gray-100 border-gray-300 focus:border-gray-400 focus:ring-0">
+      <SelectTrigger className={`bg-gray-100 focus:ring-0 ${hasError ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-gray-400'}`}>
         <SelectValue placeholder="Select Industry" />
       </SelectTrigger>
       <SelectContent>
@@ -278,6 +278,8 @@ function CorporateMembershipForm({
     member3HelpCommunity: '',
   })
 
+  const [errors, setErrors] = useState<{[key: string]: boolean}>({})
+
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({
       ...prev,
@@ -290,10 +292,60 @@ function CorporateMembershipForm({
       ...prev,
       [field]: file
     }))
+    // Clear error when file is selected
+    if (file) {
+      setErrors(prev => ({
+        ...prev,
+        [field]: false
+      }))
+    }
+  }
+
+  const validateForm = () => {
+    const newErrors: {[key: string]: boolean} = {}
+    
+    // Required fields for Primary Member
+    const requiredFields = [
+      'firstName', 'lastName', 'phone', 'email', 'address', 
+      'companyName', 'primaryIndustry'
+    ]
+    
+    requiredFields.forEach(field => {
+      if (!formData[field as keyof typeof formData] || formData[field as keyof typeof formData] === '') {
+        newErrors[field] = true
+      }
+    })
+    
+    // Validate email format
+    if (formData.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)) {
+      newErrors.email = true
+    }
+    
+    // Validate phone format (basic validation)
+    if (formData.phone && formData.phone.length < 10) {
+      newErrors.phone = true
+    }
+    
+    setErrors(newErrors)
+    return Object.keys(newErrors).length === 0
   }
 
   const handleFormSubmit = (e: React.FormEvent) => {
     e.preventDefault()
+    
+    if (!validateForm()) {
+      // Scroll to first error field
+      const firstErrorField = Object.keys(errors).find(key => errors[key])
+      if (firstErrorField) {
+        const element = document.getElementById(firstErrorField)
+        if (element) {
+          element.scrollIntoView({ behavior: 'smooth', block: 'center' })
+          element.focus()
+        }
+      }
+      return
+    }
+    
     onSubmit(formData)
   }
 
@@ -312,9 +364,17 @@ function CorporateMembershipForm({
               id="firstName" 
               required
               value={formData.firstName}
-              onChange={(e) => handleInputChange('firstName', e.target.value)}
-              className="bg-gray-100 border-gray-300 focus:border-gray-400 focus:ring-0" 
+              onChange={(e) => {
+                handleInputChange('firstName', e.target.value)
+                if (errors.firstName) {
+                  setErrors(prev => ({ ...prev, firstName: false }))
+                }
+              }}
+              className={`bg-gray-100 focus:ring-0 ${errors.firstName ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-gray-400'}`}
             />
+            {errors.firstName && (
+              <p className="text-red-500 text-xs mt-1">First name is required</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="lastName" className="text-gray-600 text-sm">
@@ -324,9 +384,17 @@ function CorporateMembershipForm({
               id="lastName" 
               required
               value={formData.lastName}
-              onChange={(e) => handleInputChange('lastName', e.target.value)}
-              className="bg-gray-100 border-gray-300 focus:border-gray-400 focus:ring-0" 
+              onChange={(e) => {
+                handleInputChange('lastName', e.target.value)
+                if (errors.lastName) {
+                  setErrors(prev => ({ ...prev, lastName: false }))
+                }
+              }}
+              className={`bg-gray-100 focus:ring-0 ${errors.lastName ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-gray-400'}`}
             />
+            {errors.lastName && (
+              <p className="text-red-500 text-xs mt-1">Last name is required</p>
+            )}
           </div>
         </div>
 
@@ -337,12 +405,25 @@ function CorporateMembershipForm({
             </Label>
             <Input 
               id="phone" 
-              type="tel" 
+              type="tel"
               required
               value={formData.phone}
-              onChange={(e) => handleInputChange('phone', e.target.value)}
-              className="bg-gray-100 border-gray-300 focus:border-gray-400 focus:ring-0" 
+              onChange={(e) => {
+                handleInputChange('phone', e.target.value)
+                if (errors.phone) {
+                  setErrors(prev => ({ ...prev, phone: false }))
+                }
+              }}
+              className={`bg-gray-100 focus:ring-0 ${errors.phone ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-gray-400'}`}
             />
+            {errors.phone && (
+              <p className="text-red-500 text-xs mt-1">
+                {formData.phone.length > 0 && formData.phone.length < 10 
+                  ? 'Phone number must be at least 10 digits' 
+                  : 'Phone number is required'
+                }
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="email" className="text-gray-600 text-sm">
@@ -350,12 +431,25 @@ function CorporateMembershipForm({
             </Label>
             <Input 
               id="email" 
-              type="email" 
+              type="email"
               required
               value={formData.email}
-              onChange={(e) => handleInputChange('email', e.target.value)}
-              className="bg-gray-100 border-gray-300 focus:border-gray-400 focus:ring-0" 
+              onChange={(e) => {
+                handleInputChange('email', e.target.value)
+                if (errors.email) {
+                  setErrors(prev => ({ ...prev, email: false }))
+                }
+              }}
+              className={`bg-gray-100 focus:ring-0 ${errors.email ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-gray-400'}`}
             />
+            {errors.email && (
+              <p className="text-red-500 text-xs mt-1">
+                {formData.email.length > 0 && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email)
+                  ? 'Please enter a valid email address' 
+                  : 'Email is required'
+                }
+              </p>
+            )}
           </div>
         </div>
 
@@ -394,9 +488,17 @@ function CorporateMembershipForm({
             <Input 
               id="address" 
               value={formData.address}
-              onChange={(e) => handleInputChange('address', e.target.value)}
-              className="bg-gray-100 border-gray-300 focus:border-gray-400 focus:ring-0" 
+              onChange={(e) => {
+                handleInputChange('address', e.target.value)
+                if (errors.address) {
+                  setErrors(prev => ({ ...prev, address: false }))
+                }
+              }}
+              className={`bg-gray-100 focus:ring-0 ${errors.address ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-gray-400'}`}
             />
+            {errors.address && (
+              <p className="text-red-500 text-xs mt-1">Address is required</p>
+            )}
           </div>
         </div>
 
@@ -408,9 +510,17 @@ function CorporateMembershipForm({
             <Input 
               id="companyName" 
               value={formData.companyName}
-              onChange={(e) => handleInputChange('companyName', e.target.value)}
-              className="bg-gray-100 border-gray-300 focus:border-gray-400 focus:ring-0" 
+              onChange={(e) => {
+                handleInputChange('companyName', e.target.value)
+                if (errors.companyName) {
+                  setErrors(prev => ({ ...prev, companyName: false }))
+                }
+              }}
+              className={`bg-gray-100 focus:ring-0 ${errors.companyName ? 'border-red-500 focus:border-red-500' : 'border-gray-300 focus:border-gray-400'}`}
             />
+            {errors.companyName && (
+              <p className="text-red-500 text-xs mt-1">Company name is required</p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="primaryIndustry" className="text-gray-600 text-sm">
@@ -419,8 +529,17 @@ function CorporateMembershipForm({
             <IndustrySelect 
               id="primaryIndustry" 
               value={formData.primaryIndustry}
-              onChange={(value) => handleInputChange('primaryIndustry', value)}
+              onChange={(value) => {
+                handleInputChange('primaryIndustry', value)
+                if (errors.primaryIndustry) {
+                  setErrors(prev => ({ ...prev, primaryIndustry: false }))
+                }
+              }}
+              hasError={errors.primaryIndustry}
             />
+            {errors.primaryIndustry && (
+              <p className="text-red-500 text-xs mt-1">Please select an industry</p>
+            )}
           </div>
         </div>
 
